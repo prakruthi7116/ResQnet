@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ResQNet - Live Disaster Monitoring</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background: #000;
+            overflow: hidden;
+        }
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        .container {
+            padding: 0;
+            max-width: 100vw;
+        }
+        main.grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1.5rem;
+            height: calc(100vh - 96px); /* 96px for header */
+            align-items: stretch;
+        }
+        .glass-card {
+            background: rgba(31, 41, 55, 0.6);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: all 0.3s ease-in-out;
+            height: 100%;
+            box-sizing: border-box;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: stretch;
+        }
+        .glass-card:hover {
+            transform: translateY(-5px);
+            border-color: rgba(255,255,255,0.3);
+        }
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+        .status-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .status-severe { background-color: #ef4444; color: white; animation: pulse 1.5s infinite; }
+        .status-high { background-color: #f97316; color: white; animation: pulse 2s infinite; }
+        .status-normal { background-color: #22c55e; color: white; }
+        .status-connecting { background-color: #4b5563; color: #d1d5db; }
+        @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(239,68,68,0.7);} 70%{ box-shadow:0 0 0 10px rgba(239,68,68,0); } }
+    </style>
+</head>
+<body class="text-gray-200">
+    <div class="container mx-auto">
+        <header class="text-center mb-2" style="padding-top: 20px;">
+            <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight">
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-teal-300">ResQNet</span>
+            </h1>
+            <p class="text-lg text-gray-400 mt-2">Live Multi-Disaster AI Monitoring Platform</p>
+            <div id="last-updated" class="text-sm text-gray-500 mt-4">Initializing connection...</div>
+        </header>
+        <main class="grid" style="width: 100vw;">
+            <!-- Wildfire Panel -->
+            <div id="wildfire-card" class="glass-card p-4 rounded-2xl shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-semibold text-white">Wildfire Risk</h2>
+                    <svg class="w-8 h-8 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.657 7.343A8 8 0 0118.657 17.657c-1.577 1.577-5.343 2.657-7.657 2.986C9 21.5 7 21 7.343 18.657z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.879 14.121A3 3 0 1014.12 9.88a3 3 0 00-4.242 4.242z"></path></svg>
+                </div>
+                <div id="wildfire-status" class="status-badge p-3 rounded-lg font-bold text-lg mb-4 status-connecting">CONNECTING...</div>
+                <div class="space-y-3 text-gray-400">
+                    <p class="flex justify-between"><strong>Sensor ID:</strong> <span id="wildfire-sensorId" class="font-mono text-gray-300">N/A</span></p>
+                    <p class="flex justify-between"><strong>Temperature:</strong> <span id="wildfire-temperature" class="font-mono text-gray-300">--</span>°C</p>
+                    <p class="flex justify-between"><strong>Humidity:</strong> <span id="wildfire-humidity" class="font-mono text-gray-300">--</span>%</p>
+                    <p class="flex justify-between"><strong>Wind Speed:</strong> <span id="wildfire-wind_speed" class="font-mono text-gray-300">--</span> km/h</p>
+                </div>
+                <div class="chart-container mt-4"><canvas id="wildfire-chart"></canvas></div>
+            </div>
+            <!-- Flood Panel -->
+            <div id="flood-card" class="glass-card p-4 rounded-2xl shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-semibold text-white">Flood Warning</h2>
+                    <svg class="w-8 h-8 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"></path></svg>
+                </div>
+                <div id="flood-status" class="status-badge p-3 rounded-lg font-bold text-lg mb-4 status-connecting">CONNECTING...</div>
+                <div class="space-y-3 text-gray-400">
+                    <p class="flex justify-between"><strong>Sensor ID:</strong> <span id="flood-sensorId" class="font-mono text-gray-300">N/A</span></p>
+                    <p class="flex justify-between"><strong>Rainfall (24h):</strong> <span id="flood-rainfall" class="font-mono text-gray-300">--</span> mm</p>
+                    <p class="flex justify-between"><strong>Water Level:</strong> <span id="flood-water_level" class="font-mono text-gray-300">--</span> m</p>
+                </div>
+                <div class="chart-container mt-4"><canvas id="flood-chart"></canvas></div>
+            </div>
+            <!-- Earthquake Panel -->
+            <div id="earthquake-card" class="glass-card p-4 rounded-2xl shadow-lg">
+                <div class="flex items-center justify-between mb-4">
+                    <h2 class="text-2xl font-semibold text-white">Seismic Activity</h2>
+                    <svg class="w-8 h-8 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h5M5.28 9.28a7.5 7.5 0 1010.44 0M20 20v-5h-5M18.72 14.72a7.5 7.5 0 10-10.44 0"></path></svg>
+                </div>
+                <div id="earthquake-status" class="status-badge p-3 rounded-lg font-bold text-lg mb-4 status-connecting">CONNECTING...</div>
+                <div class="space-y-3 text-gray-400">
+                    <p class="flex justify-between"><strong>Sensor ID:</strong> <span id="earthquake-sensorId" class="font-mono text-gray-300">N/A</span></p>
+                    <p class="flex justify-between"><strong>Magnitude:</strong> <span id="earthquake-magnitude" class="font-mono text-gray-300">--</span></p>
+                    <p class="flex justify-between"><strong>Depth:</strong> <span id="earthquake-depth" class="font-mono text-gray-300">--</span> km</p>
+                </div>
+                <div class="chart-container mt-4"><canvas id="earthquake-chart"></canvas></div>
+            </div>
+        </main>
+    </div>
+    <script>
+        const API_ENDPOINT = 'https://a9cn8wc27e.execute-api.ap-south-1.amazonaws.com/test/resqnet-api-handler';
+        const SENSOR_IDS = {
+            wildfire: "india-wildfire-sensor-UK01",
+            flood: "india-flood-sensor-KL01",
+            earthquake: "india-earthquake-sensor-NCR01"
+        };
+
+        const chartInstances = {};
+        const chartData = {
+            wildfire: {
+                labels: [],
+                datasets: [{
+                    label: 'Temp (°C)', data: [], borderColor: '#f97316', tension: 0.2, fill: false
+                }, {
+                    label: 'Humidity (%)', data: [], borderColor: '#3b82f6', tension: 0.2, fill: false
+                }]
+            },
+            flood: {
+                labels: [],
+                datasets: [{
+                    label: 'Rainfall (mm)', data: [], borderColor: '#06b6d4', tension: 0.2, fill: false, backgroundColor: 'rgba(6, 182, 212, 0.2)'
+                }]
+            },
+            earthquake: {
+                labels: [],
+                datasets: [{
+                    label: 'Magnitude', data: [], borderColor: '#c084fc', tension: 0.2, fill: false
+                }]
+            }
+        };
+
+        function createChart(ctx, config) {
+            Chart.defaults.color = 'rgba(255, 255, 255, 0.7)';
+            Chart.defaults.borderColor = 'rgba(255,255,255,0.2)';
+            return new Chart(ctx, {
+                type: 'line',
+                data: config.data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { display: true, title: { display: false }, ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
+                        y: { display: true, title: { display: false }, beginAtZero: true }
+                    },
+                    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, padding: 20 } } },
+                    interaction: { intersect: false, mode: 'index' }
+                }
+            });
+        }
+
+        function updateChart(chart, label, newData) {
+            chart.data.labels.push(label);
+            if (Array.isArray(newData)) {
+                newData.forEach((value, index) => { chart.data.datasets[index].data.push(value); });
+            } else {
+                chart.data.datasets[0].data.push(newData);
+            }
+            if (chart.data.labels.length > 20) {
+                chart.data.labels.shift();
+                chart.data.datasets.forEach(dataset => dataset.data.shift());
+            }
+            chart.update('none');
+        }
+
+        function updateStatus(elementId, prediction) {
+            const el = document.getElementById(elementId);
+            el.textContent = prediction;
+            el.className = 'status-badge p-3 rounded-lg font-bold text-lg mb-4';
+            if (prediction.includes('SEVERE') || prediction.includes('HIGH IMPACT')) { el.classList.add('status-severe');
+            } else if (prediction.includes('WARNING')) { el.classList.add('status-high');
+            } else if (prediction.includes('NORMAL')) { el.classList.add('status-normal');
+            } else { el.classList.add('status-connecting'); }
+        }
+
+        async function fetchDataForSensor(disasterType) {
+            const sensorId = SENSOR_IDS[disasterType];
+            if (!API_ENDPOINT) {
+                updateStatus(`${disasterType}-status`, 'API NOT CONFIGURED');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_ENDPOINT}?sensorId=${sensorId}`);
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                const result = await response.json();
+                const data = result.data;
+                const prediction = result.prediction;
+                const timestamp = new Date(data.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+                document.getElementById('last-updated').textContent = `Live Feed | Last update: ${new Date().toLocaleString()}`;
+
+                if (disasterType === 'wildfire') {
+                    document.getElementById('wildfire-sensorId').textContent = data.sensorId;
+                    document.getElementById('wildfire-temperature').textContent = (data.temperature !== undefined) ? data.temperature.toFixed(2) : '--';
+                    document.getElementById('wildfire-humidity').textContent = (data.humidity !== undefined) ? data.humidity.toFixed(2) : '--';
+                    document.getElementById('wildfire-wind_speed').textContent = (data.wind_speed !== undefined) ? data.wind_speed.toFixed(2) : '--';
+                    updateStatus('wildfire-status', prediction);
+                    updateChart(chartInstances.wildfire, timestamp, [data.temperature, data.humidity]);
+                } else if (disasterType === 'flood') {
+                    document.getElementById('flood-sensorId').textContent = data.sensorId;
+                    document.getElementById('flood-rainfall').textContent = (data.rainfall_mm !== undefined) ? data.rainfall_mm.toFixed(2) : '--';
+                    document.getElementById('flood-water_level').textContent = (data.river_level_m !== undefined) ? data.river_level_m.toFixed(2) : '--';
+                    updateStatus('flood-status', prediction);
+                    updateChart(chartInstances.flood, timestamp, data.rainfall_mm);
+                } else if (disasterType === 'earthquake') {
+                    document.getElementById('earthquake-sensorId').textContent = data.sensorId;
+                    document.getElementById('earthquake-magnitude').textContent = (data.seismic_intensity_mmf !== undefined) ? data.seismic_intensity_mmf.toFixed(2) : '--';
+                    document.getElementById('earthquake-depth').textContent = (data.depth_km !== undefined) ? data.depth_km.toFixed(2) : '--';
+                    updateStatus('earthquake-status', prediction);
+                    updateChart(chartInstances.earthquake, timestamp, data.seismic_intensity_mmf);
+                }
+            } catch (error) {
+                console.error(`Error fetching ${disasterType} data:`, error);
+                updateStatus(`${disasterType}-status`, 'FETCH ERROR');
+            }
+        }
+
+        function fetchAllData() {
+            fetchDataForSensor('wildfire');
+            fetchDataForSensor('flood');
+            fetchDataForSensor('earthquake');
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            chartInstances.wildfire = createChart(document.getElementById('wildfire-chart').getContext('2d'), { data: chartData.wildfire });
+            chartInstances.flood = createChart(document.getElementById('flood-chart').getContext('2d'), { data: chartData.flood });
+            chartInstances.earthquake = createChart(document.getElementById('earthquake-chart').getContext('2d'), { data: chartData.earthquake });
+            fetchAllData();
+            setInterval(fetchAllData, 5000);
+        });
+    </script>
+</body>
+</html>
